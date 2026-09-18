@@ -43,8 +43,10 @@ Packaging is an **allowlist**, not an ignore list. Only these ship:
 
 Anything else in the working tree is invisible to the package, including `docs/`, handoff documents,
 `plugins/`, `.venv`, `node_modules`, `dist`, `outputs`, `logs`, `state-cache` and `.cache`. Test
-files (`*.test.*`, `test_*`) are excluded even inside allowlisted directories, so a new source file
-in a managed directory ships automatically while its test does not.
+files (`*.test.*`, `test_*`) are excluded even inside allowlisted directories, and so is any folder
+named `tests` — which is where the backend suite lives, so a helper module or `__init__.py` placed
+beside the tests cannot ship either. A new source file in a managed directory ships automatically
+while its test does not.
 
 Consequences worth remembering when adding a file:
 

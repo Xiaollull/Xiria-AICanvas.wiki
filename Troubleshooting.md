@@ -65,6 +65,14 @@ The main application and its APIs stay locked until setup and build verification
 This is the normal first-run state, not a fault. Finish the wizard and use **Restart and enter the
 main page**.
 
+### The service restarted itself, or stopped after several crashes
+
+Since 1.1.0 the launcher brings the service back after a crash, because whoever is using it is often
+on another device. Five crashes inside one minute mean a fault that restarting will not fix — a
+broken install, a port that never frees — so the launcher stops there and leaves the error on screen.
+Read the last error above the stop message rather than restarting again. Ctrl-C and a service
+manager's `SIGTERM` are stops you asked for, and are never undone.
+
 ### Port 7709 is already in use
 
 `Start-XirAI` cleans existing XiriaCanvas AI processes first and stops if it cannot. Another
@@ -99,9 +107,27 @@ the download; the downloader resumes from `.part` files.
 ### Generation runs out of VRAM
 
 Auto mode budgets from tensor shapes and reserves OS headroom before the first load, and Anima
-replays a chunk with one-block group offload if it hits a real CUDA OOM. If a model still does not
-fit, force `XIRAI_MEMORY_MODE=low_vram`, or raise `XIRAI_RESERVE_VRAM_GB` if something else on the
-machine is competing for the card.
+replays a chunk with one-block group offload if it hits a real CUDA OOM. SD and Illustrious choose
+where the UNet lives at the start of every sampling stage from the memory free at that moment, and
+step one placement down and replay from the same noise if a stage still runs out — the console's
+`Residency ·` lines show each move. If a model still does not fit, force
+`XIRAI_MEMORY_MODE=low_vram`, or raise `XIRAI_RESERVE_VRAM_GB` if something else on the machine is
+competing for the card.
+
+### Generation is far slower than expected on Windows, but never fails
+
+Windows does not report a full card: it lends the process shared system memory and carries on over
+PCIe, several times slower. Since 1.1.0 SD and Illustrious cap their allocation while sampling so
+this cannot happen to them. On other engines, or with another program holding VRAM, check the
+dedicated and shared GPU memory graphs in Task Manager while a job runs; shared memory climbing
+during sampling is the sign. Close the other program or raise `XIRAI_RESERVE_VRAM_GB`.
+
+### The same seed draws a slightly different picture after updating to 1.1.0
+
+Expected for SD and Illustrious jobs with LoRAs. 1.1.0 folds LoRAs into the model's weights once, as
+ComfyUI does, instead of applying them at every step; the arithmetic differs slightly, so a fixed
+seed lands on a slightly different picture. It is not a quality change, and from then on the same
+seed reproduces exactly — across restarts too.
 
 A quantized file will not help here. Every format is expanded to the compute dtype at load, so a
 Q4_K download is a smaller file and the same model in memory.

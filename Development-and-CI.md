@@ -8,8 +8,12 @@ npm run dev            # start the app (same entry point as npm start)
 npm run build          # production Vite build
 npm run inference      # run the Python inference service on its own
 npm run test:setup     # Node test suite: node --test scripts/*.test.mjs
-npm run test:backend   # Python test suite: unittest discover -s backend -p "test_*.py"
+npm run test:backend   # Python test suite: unittest discover -s backend/tests -p "test_*.py"
 ```
+
+The Python tests live in `backend/tests/`, beside the modules they cover rather than among them.
+Each test file puts `backend/` on the import path itself, so a single file also runs on its own:
+`python -m unittest backend.tests.test_residency` from the repository root.
 
 `npm run setup:cli -- --diagnose` prints the machine detection, the driver ceiling and the wheel
 selection without installing anything. It is the fastest way to see what setup *would* choose.
