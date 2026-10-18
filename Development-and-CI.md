@@ -24,8 +24,12 @@ selection without installing anything. It is the fastest way to see what setup *
 ## What the two suites cover
 
 The Node suite covers the setup planner, the download and update machinery, release packaging, the
-model pickers and catalog handling, and the plugin registry. It runs without a GPU and without a
-Python environment.
+model pickers and catalog handling, the plugin registry, the frontend's pure modules (prompt and
+layout compilers, XYZ planning, Gallery normalisation) and, through private fixtures, the real `App`
+in a headless browser. It runs without a GPU. A few tests drive backend Python (the JS/Python parity
+fixtures, XYZ compilation); they use `scripts/python-dependency.test.helper.mjs`, which skips them
+only when a required module is missing — so they skip on CI's package-free Python and run locally
+when `P10_PYTHON` points at the project `.venv`. A broken install still fails rather than skips.
 
 The Python suite covers the inference server and every pipeline, including the weight loaders. It
 needs the project `.venv`. Neither suite downloads model weights, so both are safe to run on any
@@ -43,8 +47,16 @@ Runs on **every push and pull request**, on both `windows-latest` and `ubuntu-la
 4. Node and Python syntax checks
 5. `npm run build`
 
-It deliberately does **not** create a project virtual environment, install CPU PyTorch or backend
-requirements, or run backend tests. Run the complete backend suite and real GPU validation locally.
+Browser fixtures are skipped there (`XIRAI_SKIP_BROWSER_FIXTURES=1`), and a failing run lifts each
+failing TAP block onto the run summary. It deliberately does **not** create a project virtual
+environment, install CPU PyTorch or backend requirements, or run backend tests. Run the complete
+backend suite and real GPU validation locally.
+
+The runners use Node 22.21.0 and Python 3.12, and Windows runners export `TEMP` as an 8.3 short
+name (`C:\Users\RUNNER~1\…`). Code that compares a path with its realpath can pass on every
+developer machine and fail there: `fs.realpathSync` does not expand short names, while
+`fs.realpathSync.native` and `fsPromises.realpath` do. Reproduce a runner failure with Node 22.21
+and `TEMP`/`TMP` set to the `%~sI` short form of a long folder on C:.
 
 ### Environment setup validation
 

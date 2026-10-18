@@ -6,10 +6,17 @@ program.
 
 ## Cutting a release
 
-1. Set the version in `package.json` **and** both version fields in `package-lock.json`. They must
-   match each other exactly.
-2. Commit on `main`.
-3. Push a tag of the form `vMAJOR.MINOR.PATCH` matching that same version.
+1. Set the version in `package.json` **and** both version fields in `package-lock.json`
+   (`version` and `packages[""].version`). All three must match exactly;
+   `scripts/full-package-release.test.mjs` fails locally when they do not.
+2. Write the release notes as `.github/release-notes/vX.Y.Z.md`. The first line must be
+   `# XiriaCanvas AI X.Y.Z`; the file is LF-only, at most 60 KiB, and is placed above GitHub's
+   generated change list. A wrong heading fails the tag run before anything is built.
+3. Decide whether the release can be applied in place (see [Update-path testing](#update-path-testing)).
+   Only when it changes Node dependencies, add `.github/full-package-release` naming this exact
+   version; otherwise make sure no such file is left over.
+4. Commit on `main` and push it. The tag job checks that the tagged commit belongs to `main`.
+5. Push a tag of the form `vMAJOR.MINOR.PATCH` matching that same version.
 
 The workflow triggers on the tag glob `v*.*.*`, then applies the exact stable-version regular
 expression before any install, build or packaging work. A tag that does not parse, or whose version
@@ -57,15 +64,27 @@ Consequences worth remembering when adding a file:
 
 ## Update-path testing
 
-When a previous stable release exists, the workflow tests updating from it to the new archive. The
-initial `v1.0.0` release used an isolated first-release validation instead, since there was nothing
-to update from.
+When a previous stable release exists, the workflow downloads and authenticates its archive and runs
+the real updater from it to the new archive, then compares the result byte for byte. The initial
+`v1.0.0` release used an isolated first-release validation instead, since there was nothing to
+update from.
+
+It also checks that the **previous release's updater can accept the new backend**
+(`scripts/update-compatibility.mjs`). Up to 1.3.0 the updater validated an applied release inside
+its own process and asserted its own inference protocol, so a protocol bump rolled every update
+back with a bare `AssertionError`. From 1.3.1 the updater delegates to the new release's
+`scripts/update-validate-cli.mjs`, and the check passes whatever the protocol. 1.4.0 (protocol 40)
+is the first release that relies on this; installations still on 1.3.0 need 1.3.1 first or a
+manual extract.
 
 Two rules the update itself enforces, which decide how a version must be delivered:
 
 - **Node dependencies must not change.** Replacing `node_modules` under a running process is not
   safe on Windows, so an archive that changes them is refused. Ship such a version as a full package
-  for a fresh install.
+  for a fresh install, declared by `.github/full-package-release`: the workflow then rehearses the
+  archive over an isolated copy of itself and puts a full-package notice above the release notes. A
+  declaration on a release that *could* update in place is itself an error, so it cannot be used to
+  skip the rehearsal.
 - **`backend/requirements.txt` may change.** The files are replaced and the Python environment is
   repaired automatically afterwards.
 
@@ -96,5 +115,8 @@ The workflows do not run backend tests or touch a GPU. That part is on you:
 - `npm run test:backend` locally, in the project `.venv`.
 - `npm run test:setup`.
 - At least one real generation on a real GPU with whichever engine the release touched.
+- The Node suite once under the CI's own conditions: Node 22.21, a Python with no packages, and a
+  `TEMP` that is an 8.3 short name, as on GitHub's Windows runners. A path that is compared against
+  its own realpath passes locally and fails there.
 
 See [Development and CI](Development-and-CI) for what the automated checks do and do not cover.

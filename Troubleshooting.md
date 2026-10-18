@@ -91,11 +91,20 @@ purpose rather than offered and then refused.
 
 Moving or renaming a *selected* model changes its root-relative ID. Refresh and reselect it.
 
-### "is quantised as '…', which stores packed weights this loader cannot expand"
+### "… is a ComfyUI layout this runtime does not implement" or "… declares no quantisation format"
 
-The file uses a packed format. The most common case by far is the FLUX.2 fp8 text encoder, 85 of
-whose layers are `nvfp4`; take the BF16 encoder instead. Full table in
+The file uses a layout no engine here reads: ConvRot W4A8 (`asym_w4a8_int8`), SVDQuant, or the
+ComfyUI-INT8-Fast custom node's ConvRot marker without a format (a layout ComfyUI itself does not
+load). Take the INT8 ConvRot, W4A4, FP8 or BF16 build of the same model. FP8, INT8, ConvRot INT8 /
+INT4, MXFP8 and NVFP4 have loaded on Krea 2, FLUX.1, FLUX.2 and Anima since 1.2.2 — including the
+FLUX.2 fp8mixed text encoder that earlier versions refused. Full table in
 [Quantization support](Quantization-support).
+
+### "… MOSS reads BF16, ConvRot INT8 and scaled/raw FP8 only"
+
+A MOSS component uses MXFP8, NVFP4 or INT4, which this engine does not validate even though others
+read them. Use the Comfy-Org ConvRot INT8 or BF16 files from the model downloader. GGUF files never
+appear in MOSS's pickers.
 
 ### "is not a readable GGUF file"
 
@@ -114,6 +123,11 @@ step one placement down and replay from the same noise if a stage still runs out
 `XIRAI_MEMORY_MODE=low_vram`, or raise `XIRAI_RESERVE_VRAM_GB` if something else on the machine is
 competing for the card.
 
+A quantized file saves VRAM only on Krea 2 and MOSS, which keep the stored weight (an fp8 Krea 2
+model occupies about 12 GB instead of 24). Anima, FLUX.1 and FLUX.2 expand every layout at load, and
+GGUF is expanded on every engine, so there a Q4_K download is a smaller file and the same model in
+memory.
+
 ### Generation is far slower than expected on Windows, but never fails
 
 Windows does not report a full card: it lends the process shared system memory and carries on over
@@ -129,8 +143,39 @@ ComfyUI does, instead of applying them at every step; the arithmetic differs sli
 seed lands on a slightly different picture. It is not a quality change, and from then on the same
 seed reproduces exactly — across restarts too.
 
-A quantized file will not help here. Every format is expanded to the compute dtype at load, so a
-Q4_K download is a smaller file and the same model in memory.
+## MOSS
+
+### Image-to-image, USDU, PAG or CFG-Zero* is refused on MOSS
+
+Not available for MOSS in 1.4.0. Full-frame Hires redraws, ADetailer, LoRA and LoKr are; the
+refusal names the feature rather than running something else.
+
+### MOSS is slow, or slower with a LoRA
+
+The Qwen3.5-9B text encoder is about 9 GB in INT8. **Settings → 性能调度 → MOSS 文本编码器位置**
+decides where it runs: *自动* keeps it on the GPU when it fits and streams it a layer at a time
+when it does not; *CPU* works anywhere but is much slower and is never chosen automatically. With
+any LoRA, each patched INT8 layer multiplies at full precision (ComfyUI's rule), so a step costs
+roughly twice as much as without one.
+
+### Generation is blocked with "MOSS 布局有 N 处需要修正" or "MOSS 布局提示词 N tokens，超过 …"
+
+A coordinate layout is checked before the job is created. The first message lists the boxes to fix
+(an empty description, a box outside the canvas, a text box without its exact text); the issue list
+in the layout editor's JSON tab links to each one. The second means the compiled layout — at the
+first pass *or* at a Hires redraw size — is over MOSS's 4096 tokens, chat template included. A
+layout prompt is never truncated, because cut JSON is broken JSON: shorten captions or remove
+boxes. The meter on the layout card shows the count while you edit.
+
+### "transparent background is not available with a layout"
+
+Transparent background works with text prompts only in 1.4.0. Switch the prompt back to 文本, or
+turn transparent background off.
+
+### A MOSS PNG's ComfyUI workflow does not load
+
+The embedded workflow uses ComfyUI's core MOSS loaders, which need a ComfyUI with MOSS core support
+(pull request #17095). The official MOSS plugin cannot read the fused Comfy-Org files.
 
 ## Updates
 
@@ -150,10 +195,22 @@ delivered as a full package to install fresh rather than as an update. A changed
 `backend/requirements.txt` is fine — the files are replaced and the Python environment is repaired
 automatically afterwards.
 
+### An update to 1.4.0 rolled back with a bare `AssertionError`
+
+You updated from 1.3.0 or earlier. Those updaters validate the new release inside their own process
+and assert the old inference protocol; 1.4.0 moves it from 39 to 40. Update to 1.3.1 first, or
+extract the 1.4.0 package over the installation — `.venv`, `node_modules`, `models`, `outputs`,
+`logs`, `state-cache`, `.cache` and `.env` are not in it. From 1.3.1 on, a release is validated by
+its own validator and protocol changes no longer matter.
+
 ### An update failed halfway
 
-It rolled back. Managed files are backed up outside the project before replacement, and copy
-failures, Python validation failures and production build failures all restore the previous state.
+It rolled back. Managed files are backed up outside the project before replacement. Since 1.3.1 an
+update is rolled back only when the new program cannot run — its backend sources, manifests,
+backend import or start-up, or the frontend build fail. Machine conditions the update cannot change
+(a missing local runtime config, `pip check` advisories, PyTorch / CUDA problems, an unavailable RTX
+VSR runtime) are listed as warnings on the completion page instead. An environment repair keeps the
+original `.venv` as a hard-link snapshot and restores it if the repair fails.
 `models`, `outputs`, `logs`, `.env`, `.venv`, `node_modules`, `state-cache`, `.cache`, installed
 `plugins` and your own `models/model-paths.json` are never touched by an update in the first place.
 

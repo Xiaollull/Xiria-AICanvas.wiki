@@ -29,8 +29,8 @@ verification and release contract.
 | Area | Covers |
 | --- | --- |
 | **[Installation](https://xiaollull.github.io/Xiria-AICanvas/setup.html)** | Requirements, automatic PyTorch selection, networking, and the visual setup wizard |
-| **[Models](https://xiaollull.github.io/Xiria-AICanvas/models.html)** | Project directories, recommended downloads, formats, and quantization |
-| **[Generating images](https://xiaollull.github.io/Xiria-AICanvas/usage.html)** | Prompts, guidance, samplers, batches, and the image workspace |
+| **[Models](https://xiaollull.github.io/Xiria-AICanvas/models.html)** | Project directories, recommended downloads, the seven engines' files (SD, iL, Anima, FLUX.1, FLUX.2, Krea 2, MOSS), formats, and quantization |
+| **[Generating images](https://xiaollull.github.io/Xiria-AICanvas/usage.html)** | Prompts, MOSS coordinate layouts, guidance, samplers, batches, XYZ comparison, the post-processing chain, and the image workspace |
 | **[Runtime and updates](https://xiaollull.github.io/Xiria-AICanvas/runtime.html)** | VRAM modes, configuration, update safety, and rollback |
 
 ## Report a problem
